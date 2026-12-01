@@ -1,0 +1,86 @@
+.co {
+  padding: 40px 20px;
+}
+.co--center {
+  text-align: center;
+}
+.co h1 {
+  color: var(--primary-color);
+  margin-bottom: 20px;
+}
+.co__grid {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 30px;
+  align-items: start;
+}
+@media (max-width: 768px) {
+  .co__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.co__form {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+.co__form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: var(--primary-color);
+}
+.co__form input,
+.co__form textarea {
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font: inherit;
+}
+.co__pay {
+  font-size: 0.9rem;
+  color: #666;
+}
+.co__error {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 10px 15px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+.co__form .btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.co__summary {
+  background: #f9f9f9;
+  padding: 20px;
+  border-radius: 12px;
+}
+.co__summary h2 {
+  font-size: 1.1rem;
+  margin-bottom: 15px;
+  color: var(--primary-color);
+}
+.co__line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 0.9rem;
+  border-bottom: 1px solid #eee;
+}
+.co__line--total {
+  border: none;
+  font-size: 1.05rem;
+}
+.co__line strong {
+  color: var(--accent-color);
+  white-space: nowrap;
+}
+.co__summary small {
+  color: #999;
+}
