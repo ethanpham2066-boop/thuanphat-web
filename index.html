@@ -6,8 +6,8 @@
 <title>Thuận Phát Shop</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
-:root{--bg:#f6f6f4;--card:#fff;--tx:#1a1a1a;--mut:#777;--ac:#e4572e;--bd:#e5e5e0}
-@media(prefers-color-scheme:dark){:root{--bg:#141414;--card:#1e1e1e;--tx:#eee;--mut:#999;--bd:#333}}
+:root{--bg:#E8D2B5;--card:#fffaf2;--tx:#2a1a18;--mut:#6b6d62;--ac:#590907;--bd:#d3c2a6}
+@media(prefers-color-scheme:dark){:root{--bg:#1a1210;--card:#241a18;--tx:#f1e6d4;--mut:#A5A79B;--ac:#d9776b;--bd:#3b2e2a}}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx)}
 header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
 header b{font-size:20px;cursor:pointer}a,.lnk{color:var(--ac);cursor:pointer;text-decoration:none;margin-left:14px}
@@ -15,7 +15,7 @@ main{max-width:1000px;margin:0 auto;padding:16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden;position:relative}
 .card img{width:100%;aspect-ratio:1;object-fit:cover;background:#ddd;display:block}
-.card .b{padding:10px}.tag{position:absolute;top:8px;left:8px;background:var(--ac);color:#fff;font-size:12px;padding:2px 8px;border-radius:9px}
+.card .b{padding:10px}.tag{position:absolute;top:8px;left:8px;background:var(--ac);color:#E8D2B5;font-size:12px;padding:2px 8px;border-radius:9px}
 .pr{color:var(--ac);font-weight:700}.old{color:var(--mut);text-decoration:line-through;font-size:13px;margin-left:6px}
 button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font-size:14px}
 button.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}button.r{background:#c0392b}
@@ -28,6 +28,43 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 .tabs button{margin-right:6px}.sm{font-size:13px;color:var(--mut)}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:9px;display:none;z-index:9}
 .ovr{overflow-x:auto}
+
+/* ===== Giao diện sống động ===== */
+:root{--ac2:#8a2a22;--glass:rgba(255,250,242,.75);--sh:0 8px 24px rgba(89,9,7,.18)}
+@media(prefers-color-scheme:dark){:root{--glass:rgba(36,26,24,.75);--sh:0 8px 24px rgba(0,0,0,.5);--ac2:#a8453b}}
+body{background:linear-gradient(135deg,#E8D2B5,#dccdb6,#A5A79B,#E8D2B5);background-size:300% 300%;animation:bgmove 18s ease infinite;min-height:100vh}
+@media(prefers-color-scheme:dark){body{background:linear-gradient(135deg,#1c0807,#2a1512,#2b2d28,#1a1210);background-size:300% 300%}}
+@keyframes bgmove{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+body::before,body::after{content:"";position:fixed;border-radius:50%;filter:blur(70px);opacity:.45;z-index:-1;pointer-events:none}
+body::before{width:340px;height:340px;background:#590907;top:-80px;left:-80px;animation:float1 14s ease-in-out infinite}
+body::after{width:300px;height:300px;background:#A5A79B;bottom:-80px;right:-60px;animation:float2 17s ease-in-out infinite}
+@keyframes float1{50%{transform:translate(120px,160px) scale(1.2)}}
+@keyframes float2{50%{transform:translate(-140px,-120px) scale(1.15)}}
+header{background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 2px 14px rgba(0,0,0,.08)}
+header b{background:linear-gradient(90deg,var(--ac),var(--ac2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lnk{transition:transform .2s}.lnk:hover{transform:translateY(-2px)}
+.hero{position:relative;overflow:hidden;border-radius:20px;padding:44px 28px;margin-bottom:22px;color:#fff;background:linear-gradient(120deg,#3d0504,#590907,#8a3b30);background-size:200% 200%;animation:bgmove 8s ease infinite;box-shadow:var(--sh)}
+.hero h1{margin:0 0 8px;font-size:clamp(24px,5vw,40px);animation:up .8s both}
+.hero p{margin:0 0 18px;opacity:.95;animation:up .8s .15s both}
+.hero button{background:#E8D2B5;color:#590907;font-weight:700;animation:up .8s .3s both}
+.hero .shoe{position:absolute;right:18px;bottom:-14px;font-size:clamp(90px,18vw,170px);opacity:.28;animation:bounce 3.2s ease-in-out infinite;pointer-events:none}
+@keyframes bounce{50%{transform:translateY(-14px) rotate(-8deg)}}
+@keyframes up{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+.card{background:var(--glass);backdrop-filter:blur(6px);transition:transform .3s,box-shadow .3s;animation:up .6s both}
+.card:hover{transform:translateY(-8px) rotate(-.6deg);box-shadow:var(--sh)}
+.card img{transition:transform .5s}.card:hover img{transform:scale(1.1)}
+.card{overflow:hidden}
+.grid .card:nth-child(2){animation-delay:.08s}.grid .card:nth-child(3){animation-delay:.16s}.grid .card:nth-child(4){animation-delay:.24s}.grid .card:nth-child(n+5){animation-delay:.3s}
+.tag{background:linear-gradient(90deg,#590907,#8a2a22);animation:pulse 1.8s infinite}
+@keyframes pulse{50%{transform:scale(1.1)}}
+button{color:#f6ead7;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:transform .2s,box-shadow .2s;box-shadow:0 4px 12px rgba(89,9,7,.3)}
+button:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 8px 18px rgba(89,9,7,.4)}button:active{transform:scale(.97)}
+button.g{background:transparent;box-shadow:none}button.r{background:#c0392b}
+.box{background:var(--glass);backdrop-filter:blur(8px);animation:up .5s both;box-shadow:0 4px 16px rgba(0,0,0,.06)}
+.chips span{transition:all .2s}.chips span:hover{transform:translateY(-2px);border-color:var(--ac)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);border-color:transparent}
+#toast{animation:up .3s both}
+@media(prefers-reduced-motion:reduce){*,body::before,body::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -63,7 +100,7 @@ async function route(){
 }
 async function home(){
   app.innerHTML='<p class="sm">Đang tải...</p>';await loadProducts();
-  app.innerHTML=`<h2>Sản phẩm</h2><input id="q" placeholder="Tìm giày..."><div class="grid" id="g"></div>`;
+  app.innerHTML=`<div class="hero"><h1>Bước đi tự tin cùng Thuận Phát Shop 👟</h1><p>Giày đẹp, giá tốt, giao hàng tận nơi. Thanh toán tiền mặt hoặc chuyển khoản.</p><button onclick="document.getElementById('q').scrollIntoView({behavior:'smooth',block:'center'})">Mua sắm ngay</button><div class="shoe">👟</div></div><h2>Sản phẩm</h2><input id="q" placeholder="Tìm giày..."><div class="grid" id="g"></div>`;
   const draw=()=>{const q=$('#q').value.toLowerCase();$('#g').innerHTML=products.filter(p=>p.name.toLowerCase().includes(q)).map(p=>`
   <div class="card" onclick="go('p${p.id}')" style="cursor:pointer">${p.tag?`<div class="tag">${esc(p.tag)}</div>`:''}
   <img src="${esc(p.image)}" alt="" loading="lazy"><div class="b"><div>${esc(p.name)}</div>
