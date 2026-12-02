@@ -280,11 +280,30 @@ async function logout(){await sb.auth.signOut();go('');route()}
 async function aOrders(){
   const{data,error}=await sb.from('orders').select('*,order_items(*)').order('id',{ascending:false});
   if(error)return $('#ad').innerHTML=esc(error.message);
-  $('#ad').innerHTML=(data.length?data.map(o=>`<div class="box"><div class="row"><b>#${o.id} · ${esc(o.customer_name)}</b>
-  <select style="width:auto;margin:0" onchange="setStatus(${o.id},this.value)">${Object.entries(STAT).map(([k,v])=>`<option value="${k}" ${o.status===k?'selected':''}>${v}</option>`).join('')}</select></div>
+  window.ADM=data;$('#ad').innerHTML=(data.length?data.map(o=>`<div class="box"><div class="row"><b>#${o.id} · ${esc(o.customer_name)}</b>
+  <div><button class="g" onclick="printOrder(${o.id})">🖨️ In đơn</button> <select style="width:auto;margin:0" onchange="setStatus(${o.id},this.value)">${Object.entries(STAT).map(([k,v])=>`<option value="${k}" ${o.status===k?'selected':''}>${v}</option>`).join('')}</select></div></div>
   <div class="sm">${esc(o.customer_phone)} · ${esc(o.customer_email)||''}<br>${esc(o.customer_address)}${o.note?'<br>Ghi chú: '+esc(o.note):''}<br>${new Date(o.created_at).toLocaleString('vi-VN')} · ${o.payment_method==='bank'?'Chuyển khoản':'COD'}</div>
   <ul>${(o.order_items||[]).map(i=>`<li>${esc(i.product_name)} (${esc(i.size)||'-'}/${esc(i.color)||'-'}) x${i.quantity} — ${money(i.price*i.quantity)}</li>`).join('')}</ul>
   <b>Tổng: <span class="pr">${money(o.total_amount)}</span></b></div>`).join(''):'<p class="sm">Chưa có đơn hàng.</p>');
+}
+function printOrder(id){
+  const o=(window.ADM||[]).find(x=>x.id===id);if(!o)return toast('Không tìm thấy đơn');
+  const items=o.order_items||[];
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Đơn #${o.id}</title><style>
+  @page{size:A5;margin:10mm}body{font-family:Arial,sans-serif;font-size:13px;color:#000}h2,h3{margin:4px 0}.c{text-align:center}.r{text-align:right}
+  table{width:100%;border-collapse:collapse;margin:10px 0}th,td{border-bottom:1px solid #999;padding:5px;text-align:left}th.r,td.r{text-align:right}.t{font-size:16px;font-weight:bold;margin:6px 0}.sm{font-size:12px;color:#444}div{margin:2px 0}</style></head><body>
+  <div class="c"><h2>THUẬN PHÁT SHOP</h2><div class="sm">${esc(STORES[0].addr)} · ĐT: ${esc(HOTLINE)}</div><h3>PHIẾU GIAO HÀNG / HÓA ĐƠN</h3></div>
+  <div>Mã đơn: <b>#${o.id}</b> · ${new Date(o.created_at).toLocaleString('vi-VN')}</div>
+  <div>Khách hàng: <b>${esc(o.customer_name)}</b> · ĐT: <b>${esc(o.customer_phone)}</b></div>
+  <div>Địa chỉ: ${esc(o.customer_address)}</div>${o.note?`<div>Ghi chú: ${esc(o.note)}</div>`:''}
+  <table><tr><th>Sản phẩm</th><th>Size / Màu</th><th class="r">SL</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th></tr>
+  ${items.map(i=>`<tr><td>${esc(i.product_name)}</td><td>${esc(i.size)||'-'} / ${esc(i.color)||'-'}</td><td class="r">${i.quantity}</td><td class="r">${money(i.price)}</td><td class="r">${money(i.price*i.quantity)}</td></tr>`).join('')}</table>
+  <div class="r t">Tổng cộng: ${money(o.total_amount)}</div>
+  <div>Thanh toán: <b>${o.payment_method==='bank'?'Chuyển khoản':'Thu tiền khi nhận hàng (COD): '+money(o.total_amount)}</b></div>
+  <p class="c sm">Cảm ơn quý khách đã mua hàng!</p></body></html>`;
+  const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.appendChild(f);
+  const d=f.contentDocument;d.open();d.write(html);d.close();
+  setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),3000)},300);
 }
 async function setStatus(id,s){const{error}=await sb.from('orders').update({status:s}).eq('id',id);toast(error?error.message:'Đã cập nhật')}
 async function aProducts(p){
