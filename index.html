@@ -90,8 +90,8 @@ header{gap:12px;flex-wrap:wrap}
 const SUPABASE_URL='https://jtruoqwpidwkgyeeblho.supabase.co';
 const SUPABASE_KEY='sb_publishable_Xg7Msqw3pi5v8UnfU8vRQw_Vve3ssEf';
 const BANK={id:'TCB',name:'Techcombank',acc:'1011200645',owner:'PHAM PHUC DUC ANH'}; // <-- sửa thông tin chuyển khoản (id = mã ngân hàng VietQR: VCB, MB, TCB, ACB, BIDV, VPB, TPB...)
-const HOTLINE='0900000000'; // <-- sửa số hotline tư vấn
-const STORES=[{name:'Thuận Phát Shop',addr:'Điền địa chỉ cửa hàng của bạn',phone:HOTLINE,hours:'8:00 - 21:30 (Thứ 2 - Chủ nhật)'}]; // <-- thêm/sửa các cửa hàng
+const HOTLINE='0823630135'; // <-- sửa số hotline tư vấn
+const STORES=[{name:'Thuận Phát Shop',addr:'Kim Sơn, Ninh Bình',phone:HOTLINE,hours:'8:00 - 22:00 (hằng ngày)'}]; // <-- thêm/sửa các cửa hàng
 const qr=(amt,info)=>`<img src="https://img.vietqr.io/image/${BANK.id}-${BANK.acc}-compact2.png?amount=${amt}&addInfo=${encodeURIComponent(info)}&accountName=${encodeURIComponent(BANK.owner)}" alt="QR chuyển khoản" style="width:240px;max-width:100%;border-radius:10px;display:block;margin:8px 0">`;
 // =======================
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -173,17 +173,18 @@ async function detail(id){
   <p>${esc(p.description)}</p>
   <b>Size</b><div class="chips" id="sz">${arr(p.sizes).map(s=>`<span>${esc(s)}</span>`).join('')}</div>
   <b>Màu</b><div class="chips" id="cl">${arr(p.colors).map(s=>`<span>${esc(s)}</span>`).join('')}</div>
-  <b>Số lượng</b><input type="number" id="qt" min="1" value="1" style="width:90px"><br><button id="add">Thêm vào giỏ</button></div></div>`;
+  <b>Số lượng</b><input type="number" id="qt" min="1" value="1" style="width:90px"><br><button id="add" class="g">🛒 Thêm vào giỏ</button> <button id="buy">Mua luôn</button></div></div>`;
   const pick=(box,key)=>$(box).querySelectorAll('span').forEach(e=>e.onclick=()=>{$(box).querySelectorAll('span').forEach(x=>x.classList.remove('on'));e.classList.add('on');sel[key]=e.textContent});
   pick('#sz','size');pick('#cl','color');
-  $('#add').onclick=()=>{
+  const doAdd=(now)=>{
     if(arr(p.sizes).length&&!sel.size)return toast('Chọn size');
     if(arr(p.colors).length&&!sel.color)return toast('Chọn màu');
     const q=Math.max(1,+$('#qt').value||1);
     const ex=cart.find(c=>c.id===p.id&&c.size==sel.size&&c.color==sel.color);
     ex?ex.quantity+=q:cart.push({id:p.id,name:p.name,price:p.price,image:p.image,size:sel.size,color:sel.color,quantity:q});
-    saveCart();toast('Đã thêm vào giỏ');
+    saveCart();if(now)return go('cart');toast('Đã thêm vào giỏ');
   };
+  $('#add').onclick=()=>doAdd(false);$('#buy').onclick=()=>doAdd(true);
 }
 function cartView(){
   const total=cart.reduce((a,c)=>a+c.price*c.quantity,0);
