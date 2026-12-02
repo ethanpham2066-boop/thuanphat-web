@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thuận Phát Shop</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--tx:#1a1a1a;--mut:#777;--ac:#e4572e;--bd:#e5e5e0}
+@media(prefers-color-scheme:dark){:root{--bg:#141414;--card:#1e1e1e;--tx:#eee;--mut:#999;--bd:#333}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:5}
+header b{font-size:20px;cursor:pointer}a,.lnk{color:var(--ac);cursor:pointer;text-decoration:none;margin-left:14px}
+main{max-width:1000px;margin:0 auto;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden;position:relative}
+.card img{width:100%;aspect-ratio:1;object-fit:cover;background:#ddd;display:block}
+.card .b{padding:10px}.tag{position:absolute;top:8px;left:8px;background:var(--ac);color:#fff;font-size:12px;padding:2px 8px;border-radius:9px}
+.pr{color:var(--ac);font-weight:700}.old{color:var(--mut);text-decoration:line-through;font-size:13px;margin-left:6px}
+button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font-size:14px}
+button.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}button.r{background:#c0392b}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);font:inherit;margin:4px 0 10px}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.chips span{display:inline-block;padding:5px 11px;border:1px solid var(--bd);border-radius:8px;margin:0 6px 6px 0;cursor:pointer}
+.chips span.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--bd);text-align:left;font-size:14px}
+.tabs button{margin-right:6px}.sm{font-size:13px;color:var(--mut)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:9px;display:none;z-index:9}
+.ovr{overflow-x:auto}
+</style>
+</head>
+<body>
+<header><b onclick="go('')">👟 Thuận Phát Shop</b><div><span class="lnk" onclick="go('cart')">🛒 Giỏ (<span id="cc">0</span>)</span><span class="lnk" onclick="go('admin')">Admin</span></div></header>
+<main id="app"></main>
+<div id="toast"></div>
+<script>
+// ====== CẤU HÌNH ======
+const SUPABASE_URL='https://jtruoqwpidwkgyeeblho.supabase.co';
+const SUPABASE_KEY='sb_publishable_Xg7Msqw3pi5v8UnfU8vRQw_Vve3ssEf';
+const BANK={id:'TCB',name:'Techcombank',acc:'1011200645',owner:'PHAM PHUC DUC ANH'}; // <-- sửa thông tin chuyển khoản (id = mã ngân hàng VietQR: VCB, MB, TCB, ACB, BIDV, VPB, TPB...)
+const qr=(amt,info)=>`<img src="https://img.vietqr.io/image/${BANK.id}-${BANK.acc}-compact2.png?amount=${amt}&addInfo=${encodeURIComponent(info)}&accountName=${encodeURIComponent(BANK.owner)}" alt="QR chuyển khoản" style="width:240px;max-width:100%;border-radius:10px;display:block;margin:8px 0">`;
+// =======================
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=s=>document.querySelector(s),app=$('#app');
+const money=n=>(n||0).toLocaleString('vi-VN')+'đ';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2500)};
+let products=[],cart=JSON.parse(localStorage.getItem('cart')||'[]');
+const saveCart=()=>{localStorage.setItem('cart',JSON.stringify(cart));$('#cc').textContent=cart.reduce((a,b)=>a+b.quantity,0)};
+const go=h=>{location.hash=h};
+async function loadProducts(){const{data}=await sb.from('products').select('*').order('id',{ascending:false});products=data||[]}
+const arr=v=>Array.isArray(v)?v:[];
+
+async function route(){
+  saveCart();const h=location.hash.slice(1);
+  if(h.startsWith('p')&&h.length>1&&!isNaN(h.slice(1)))return detail(+h.slice(1));
+  if(h==='cart')return cartView();
+  if(h==='admin')return admin();
+  home();
+}
+async function home(){
+  app.innerHTML='<p class="sm">Đang tải...</p>';await loadProducts();
+  app.innerHTML=`<h2>Sản phẩm</h2><input id="q" placeholder="Tìm giày..."><div class="grid" id="g"></div>`;
+  const draw=()=>{const q=$('#q').value.toLowerCase();$('#g').innerHTML=products.filter(p=>p.name.toLowerCase().includes(q)).map(p=>`
+  <div class="card" onclick="go('p${p.id}')" style="cursor:pointer">${p.tag?`<div class="tag">${esc(p.tag)}</div>`:''}
+  <img src="${esc(p.image)}" alt="" loading="lazy"><div class="b"><div>${esc(p.name)}</div>
+  <span class="pr">${money(p.price)}</span>${p.old_price?`<span class="old">${money(p.old_price)}</span>`:''}</div></div>`).join('')||'<p class="sm">Chưa có sản phẩm.</p>'};
+  $('#q').oninput=draw;draw();
+}
+let sel={};
+async function detail(id){
+  if(!products.length)await loadProducts();
+  const p=products.find(x=>x.id===id);if(!p)return home();
+  sel={size:null,color:null,qty:1};
+  app.innerHTML=`<span class="lnk" style="margin:0" onclick="go('')">← Quay lại</span>
+  <div class="box row" style="align-items:flex-start"><img src="${esc(p.image)}" style="width:min(100%,380px);border-radius:12px">
+  <div style="flex:1;min-width:240px"><h2>${esc(p.name)}</h2><div><span class="pr" style="font-size:22px">${money(p.price)}</span>${p.old_price?`<span class="old">${money(p.old_price)}</span>`:''}</div>
+  <p>${esc(p.description)}</p>
+  <b>Size</b><div class="chips" id="sz">${arr(p.sizes).map(s=>`<span>${esc(s)}</span>`).join('')}</div>
+  <b>Màu</b><div class="chips" id="cl">${arr(p.colors).map(s=>`<span>${esc(s)}</span>`).join('')}</div>
+  <b>Số lượng</b><input type="number" id="qt" min="1" value="1" style="width:90px"><br><button id="add">Thêm vào giỏ</button></div></div>`;
+  const pick=(box,key)=>$(box).querySelectorAll('span').forEach(e=>e.onclick=()=>{$(box).querySelectorAll('span').forEach(x=>x.classList.remove('on'));e.classList.add('on');sel[key]=e.textContent});
+  pick('#sz','size');pick('#cl','color');
+  $('#add').onclick=()=>{
+    if(arr(p.sizes).length&&!sel.size)return toast('Chọn size');
+    if(arr(p.colors).length&&!sel.color)return toast('Chọn màu');
+    const q=Math.max(1,+$('#qt').value||1);
+    const ex=cart.find(c=>c.id===p.id&&c.size==sel.size&&c.color==sel.color);
+    ex?ex.quantity+=q:cart.push({id:p.id,name:p.name,price:p.price,image:p.image,size:sel.size,color:sel.color,quantity:q});
+    saveCart();toast('Đã thêm vào giỏ');
+  };
+}
+function cartView(){
+  const total=cart.reduce((a,c)=>a+c.price*c.quantity,0);
+  if(!cart.length){app.innerHTML='<h2>Giỏ hàng</h2><p class="sm">Giỏ hàng trống.</p>';return}
+  app.innerHTML=`<h2>Giỏ hàng</h2><div class="box ovr"><table>${cart.map((c,i)=>`<tr><td>${esc(c.name)}<div class="sm">Size ${esc(c.size)||'-'} · ${esc(c.color)||'-'}</div></td>
+  <td>${money(c.price)}</td><td><input type="number" min="1" value="${c.quantity}" style="width:70px;margin:0" onchange="cart[${i}].quantity=Math.max(1,+this.value||1);saveCart();cartView()"></td>
+  <td><span class="lnk" onclick="cart.splice(${i},1);saveCart();cartView()">Xóa</span></td></tr>`).join('')}</table>
+  <h3 style="text-align:right">Tổng: <span class="pr">${money(total)}</span></h3></div>
+  <div class="box"><h3>Thông tin giao hàng</h3>
+  <input id="n" placeholder="Họ tên *"><input id="ph" placeholder="Số điện thoại *"><input id="em" placeholder="Email"><input id="ad" placeholder="Địa chỉ *"><textarea id="nt" placeholder="Ghi chú"></textarea>
+  <h3>Thanh toán</h3>
+  <label><input type="radio" name="pm" value="cod" checked style="width:auto"> Tiền mặt khi nhận hàng (COD)</label><br>
+  <label><input type="radio" name="pm" value="bank" style="width:auto"> Chuyển khoản ngân hàng</label>
+  <div id="bk" class="sm" style="display:none;margin:8px 0">Ngân hàng: <b>${esc(BANK.name)}</b><br>STK: <b>${esc(BANK.acc)}</b><br>Chủ TK: <b>${esc(BANK.owner)}</b><br>Nội dung: <b>SDT + Tên của bạn</b><br>Hoặc quét mã QR:${qr(total,'Thanh toan don hang')}Đơn sẽ được xác nhận sau khi nhận được tiền.</div>
+  <br><button id="ok">Đặt hàng</button></div>`;
+  document.querySelectorAll('[name=pm]').forEach(r=>r.onchange=()=>$('#bk').style.display=document.querySelector('[name=pm]:checked').value==='bank'?'block':'none');
+  $('#ok').onclick=async()=>{
+    const pm=document.querySelector('[name=pm]:checked').value;
+    $('#ok').disabled=true;
+    const{data,error}=await sb.rpc('place_order',{p_name:$('#n').value,p_phone:$('#ph').value,p_email:$('#em').value,p_address:$('#ad').value,p_note:$('#nt').value,p_payment:pm,
+      p_items:cart.map(c=>({product_id:c.id,size:c.size,color:c.color,quantity:c.quantity}))});
+    $('#ok').disabled=false;
+    if(error)return toast(error.message);
+    cart=[];saveCart();
+    app.innerHTML=`<div class="box"><h2>✅ Đặt hàng thành công!</h2><p>Mã đơn: <b>#${data}</b></p>
+    ${pm==='bank'?`<p>Vui lòng chuyển khoản tới <b>${esc(BANK.name)} - ${esc(BANK.acc)}</b> (${esc(BANK.owner)}), nội dung: <b>Don ${data}</b>, số tiền <b>${money(total)}</b>, hoặc quét mã QR:</p>${qr(total,'Don '+data)}`:'<p>Bạn sẽ thanh toán tiền mặt khi nhận hàng.</p>'}
+    <button onclick="go('')">Tiếp tục mua sắm</button></div>`;
+  };
+}
+// ============ ADMIN ============
+const STAT={pending:'Chờ xử lý',confirmed:'Đã xác nhận',shipped:'Đang giao',delivered:'Đã giao',cancelled:'Đã hủy'};
+async function admin(){
+  const{data:{session}}=await sb.auth.getSession();
+  if(!session)return login();
+  const{data:adm}=await sb.from('admins').select('user_id').eq('user_id',session.user.id).maybeSingle();
+  const{data:isAdm}=await sb.rpc('is_admin');
+  if(!isAdm&&!adm){app.innerHTML='<div class="box">Tài khoản này không có quyền admin. <button onclick="logout()">Đăng xuất</button></div>';return}
+  app.innerHTML=`<div class="row"><h2>Quản trị</h2><button class="g" onclick="logout()">Đăng xuất</button></div>
+  <div class="tabs" style="margin-bottom:12px"><button onclick="aOrders()">Đơn hàng</button><button onclick="aProducts()">Sản phẩm</button></div><div id="ad"></div>`;
+  aOrders();
+}
+function login(){
+  app.innerHTML=`<div class="box" style="max-width:360px;margin:auto"><h3>Đăng nhập Admin</h3><input id="le" type="email" placeholder="Email"><input id="lp" type="password" placeholder="Mật khẩu"><button id="lb">Đăng nhập</button></div>`;
+  $('#lb').onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:$('#le').value,password:$('#lp').value});error?toast(error.message):admin()};
+}
+async function logout(){await sb.auth.signOut();go('');route()}
+async function aOrders(){
+  const{data,error}=await sb.from('orders').select('*,order_items(*)').order('id',{ascending:false});
+  if(error)return $('#ad').innerHTML=esc(error.message);
+  $('#ad').innerHTML=(data.length?data.map(o=>`<div class="box"><div class="row"><b>#${o.id} · ${esc(o.customer_name)}</b>
+  <select style="width:auto;margin:0" onchange="setStatus(${o.id},this.value)">${Object.entries(STAT).map(([k,v])=>`<option value="${k}" ${o.status===k?'selected':''}>${v}</option>`).join('')}</select></div>
+  <div class="sm">${esc(o.customer_phone)} · ${esc(o.customer_email)||''}<br>${esc(o.customer_address)}${o.note?'<br>Ghi chú: '+esc(o.note):''}<br>${new Date(o.created_at).toLocaleString('vi-VN')} · ${o.payment_method==='bank'?'Chuyển khoản':'COD'}</div>
+  <ul>${(o.order_items||[]).map(i=>`<li>${esc(i.product_name)} (${esc(i.size)||'-'}/${esc(i.color)||'-'}) x${i.quantity} — ${money(i.price*i.quantity)}</li>`).join('')}</ul>
+  <b>Tổng: <span class="pr">${money(o.total_amount)}</span></b></div>`).join(''):'<p class="sm">Chưa có đơn hàng.</p>');
+}
+async function setStatus(id,s){const{error}=await sb.from('orders').update({status:s}).eq('id',id);toast(error?error.message:'Đã cập nhật')}
+async function aProducts(p){
+  await loadProducts();
+  $('#ad').innerHTML=`<div class="box"><h3>${p?'Sửa':'Thêm'} sản phẩm</h3>
+  <input id="pn" placeholder="Tên" value="${esc(p?.name)}"><textarea id="pd" placeholder="Mô tả">${esc(p?.description)}</textarea>
+  <div class="row"><input id="pp" type="number" placeholder="Giá" value="${p?.price??''}" style="flex:1"><input id="po" type="number" placeholder="Giá cũ" value="${p?.old_price??''}" style="flex:1"></div>
+  <input id="pi" placeholder="Link ảnh (URL)" value="${esc(p?.image)}"><input id="pt" placeholder="Nhãn (VD: Mới, -20%)" value="${esc(p?.tag)}">
+  <input id="ps" placeholder="Size, cách nhau dấu phẩy (VD: 38,39,40)" value="${arr(p?.sizes).join(',')}">
+  <input id="pc" placeholder="Màu, cách nhau dấu phẩy" value="${arr(p?.colors).join(',')}">
+  <button id="sv">${p?'Lưu':'Thêm'}</button> ${p?'<button class="g" onclick="aProducts()">Hủy</button>':''}</div>
+  <div class="box ovr"><table>${products.map(x=>`<tr><td><img src="${esc(x.image)}" style="width:44px;height:44px;object-fit:cover;border-radius:6px"></td><td>${esc(x.name)}</td><td>${money(x.price)}</td>
+  <td><span class="lnk" onclick='aProducts(${JSON.stringify(x).replace(/'/g,"&#39;")})'>Sửa</span><span class="lnk" onclick="delP(${x.id})">Xóa</span></td></tr>`).join('')}</table></div>`;
+  $('#sv').onclick=async()=>{
+    const list=v=>v.split(',').map(s=>s.trim()).filter(Boolean);
+    const row={name:$('#pn').value,description:$('#pd').value,price:+$('#pp').value||0,old_price:$('#po').value?+$('#po').value:null,image:$('#pi').value,tag:$('#pt').value||null,
+      sizes:list($('#ps').value).map(s=>isNaN(s)?s:+s),colors:list($('#pc').value)};
+    if(!row.name)return toast('Nhập tên');
+    const{error}=p?await sb.from('products').update(row).eq('id',p.id):await sb.from('products').insert(row);
+    error?toast(error.message):(toast('Đã lưu'),aProducts());
+  };
+}
+async function delP(id){if(!confirm('Xóa sản phẩm này?'))return;const{error}=await sb.from('products').delete().eq('id',id);error?toast(error.message):aProducts()}
+addEventListener('hashchange',route);route();
+</script>
+</body>
+</html>
