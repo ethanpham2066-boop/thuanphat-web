@@ -31,7 +31,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px so
 </style>
 </head>
 <body>
-<header><b onclick="go('')">👟 Thuận Phát Shop</b><div><span class="lnk" onclick="go('cart')">🛒 Giỏ (<span id="cc">0</span>)</span><span class="lnk" onclick="go('admin')">Admin</span></div></header>
+<header><b onclick="go('')">👟 Thuận Phát Shop</b><div><span class="lnk" onclick="go('cart')">🛒 Giỏ (<span id="cc">0</span>)</span><span id="acc"></span><span class="lnk" onclick="go('admin')">Admin</span></div></header>
 <main id="app"></main>
 <div id="toast"></div>
 <script>
@@ -53,7 +53,9 @@ async function loadProducts(){const{data}=await sb.from('products').select('*').
 const arr=v=>Array.isArray(v)?v:[];
 
 async function route(){
-  saveCart();const h=location.hash.slice(1);
+  saveCart();refreshAcc();const h=location.hash.slice(1);
+  if(h==='account')return authView();
+  if(h==='orders')return myOrders();
   if(h.startsWith('p')&&h.length>1&&!isNaN(h.slice(1)))return detail(+h.slice(1));
   if(h==='cart')return cartView();
   if(h==='admin')return admin();
@@ -105,6 +107,7 @@ function cartView(){
   <label><input type="radio" name="pm" value="bank" style="width:auto"> Chuyển khoản ngân hàng</label>
   <div id="bk" class="sm" style="display:none;margin:8px 0">Ngân hàng: <b>${esc(BANK.name)}</b><br>STK: <b>${esc(BANK.acc)}</b><br>Chủ TK: <b>${esc(BANK.owner)}</b><br>Nội dung: <b>SDT + Tên của bạn</b><br>Hoặc quét mã QR:${qr(total,'Thanh toan don hang')}Đơn sẽ được xác nhận sau khi nhận được tiền.</div>
   <br><button id="ok">Đặt hàng</button></div>`;
+  sb.auth.getSession().then(({data:{session}})=>{if(!session)return;const u=session.user;if(!$('#em'))return;$('#em').value=u.email||'';$('#n').value=u.user_metadata?.full_name||'';$('#ph').value=u.user_metadata?.phone||''});
   document.querySelectorAll('[name=pm]').forEach(r=>r.onchange=()=>$('#bk').style.display=document.querySelector('[name=pm]:checked').value==='bank'?'block':'none');
   $('#ok').onclick=async()=>{
     const pm=document.querySelector('[name=pm]:checked').value;
@@ -118,6 +121,42 @@ function cartView(){
     ${pm==='bank'?`<p>Vui lòng chuyển khoản tới <b>${esc(BANK.name)} - ${esc(BANK.acc)}</b> (${esc(BANK.owner)}), nội dung: <b>Don ${data}</b>, số tiền <b>${money(total)}</b>, hoặc quét mã QR:</p>${qr(total,'Don '+data)}`:'<p>Bạn sẽ thanh toán tiền mặt khi nhận hàng.</p>'}
     <button onclick="go('')">Tiếp tục mua sắm</button></div>`;
   };
+}
+// ============ KHÁCH HÀNG: TÀI KHOẢN ============
+async function refreshAcc(){
+  const{data:{session}}=await sb.auth.getSession();
+  $('#acc').innerHTML=session?`<span class="lnk" onclick="go('orders')">Đơn của tôi</span><span class="lnk" onclick="logout()">Đăng xuất</span>`:`<span class="lnk" onclick="go('account')">Đăng nhập</span>`;
+}
+function authView(){
+  app.innerHTML=`<div class="box" style="max-width:380px;margin:auto"><div class="tabs"><button id="t1">Đăng nhập</button><button class="g" id="t2">Đăng ký</button></div><div id="af" style="margin-top:12px"></div></div>`;
+  const form=reg=>{
+    $('#t1').className=reg?'g':'';$('#t2').className=reg?'':'g';
+    $('#af').innerHTML=(reg?`<input id="rn" placeholder="Họ tên"><input id="rp" placeholder="Số điện thoại">`:'')+`<input id="ae" type="email" placeholder="Email"><input id="ap" type="password" placeholder="Mật khẩu (tối thiểu 6 ký tự)"><button id="ab">${reg?'Tạo tài khoản':'Đăng nhập'}</button>`;
+    $('#ab').onclick=async()=>{
+      const email=$('#ae').value.trim(),password=$('#ap').value;
+      if(reg){
+        const{data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:$('#rn').value,phone:$('#rp').value}}});
+        if(error)return toast(error.message);
+        if(!data.session)return toast('Kiểm tra email để xác nhận tài khoản, rồi đăng nhập');
+      }else{
+        const{error}=await sb.auth.signInWithPassword({email,password});
+        if(error)return toast(error.message);
+      }
+      toast('Thành công');go('orders');route();
+    };
+  };
+  $('#t1').onclick=()=>form(false);$('#t2').onclick=()=>form(true);form(false);
+}
+async function myOrders(){
+  const{data:{session}}=await sb.auth.getSession();
+  if(!session)return authView();
+  app.innerHTML='<p class="sm">Đang tải...</p>';
+  const{data,error}=await sb.from('orders').select('*,order_items(*)').eq('user_id',session.user.id).order('id',{ascending:false});
+  if(error)return app.innerHTML=esc(error.message);
+  app.innerHTML=`<h2>Đơn của tôi</h2><p class="sm">${esc(session.user.email)}</p>`+(data.length?data.map(o=>`<div class="box"><div class="row"><b>Đơn #${o.id}</b><span>${STAT[o.status]||o.status}</span></div>
+  <div class="sm">${new Date(o.created_at).toLocaleString('vi-VN')} · ${o.payment_method==='bank'?'Chuyển khoản':'Tiền mặt (COD)'}<br>${esc(o.customer_address)}</div>
+  <ul>${(o.order_items||[]).map(i=>`<li>${esc(i.product_name)} (${esc(i.size)||'-'}/${esc(i.color)||'-'}) x${i.quantity}</li>`).join('')}</ul>
+  <b>Tổng: <span class="pr">${money(o.total_amount)}</span></b></div>`).join(''):'<p class="sm">Bạn chưa có đơn hàng nào.</p>');
 }
 // ============ ADMIN ============
 const STAT={pending:'Chờ xử lý',confirmed:'Đã xác nhận',shipped:'Đang giao',delivered:'Đã giao',cancelled:'Đã hủy'};
