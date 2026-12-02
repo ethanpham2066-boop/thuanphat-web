@@ -54,7 +54,7 @@ const arr=v=>Array.isArray(v)?v:[];
 
 async function route(){
   saveCart();refreshAcc();const h=location.hash.slice(1);
-  if(h==='account')return authView();
+  if(h==='account'||h==='settings')return authView();
   if(h==='orders')return myOrders();
   if(h.startsWith('p')&&h.length>1&&!isNaN(h.slice(1)))return detail(+h.slice(1));
   if(h==='cart')return cartView();
@@ -123,37 +123,47 @@ function cartView(){
   };
 }
 // ============ KHÁCH HÀNG: TÀI KHOẢN ============
-async function refreshAcc(){
-  const{data:{session}}=await sb.auth.getSession();
-  $('#acc').innerHTML=session?`<span class="lnk" onclick="go('orders')">Đơn của tôi</span><span class="lnk" onclick="logout()">Đăng xuất</span>`:`<span class="lnk" onclick="go('account')">Đăng nhập</span>`;
+function refreshAcc(){
+  $('#acc').innerHTML=`<span class="lnk" onclick="go('settings')">⚙️ Cài đặt</span>`;
 }
-function authView(){
-  app.innerHTML=`<div class="box" style="max-width:380px;margin:auto"><div class="tabs"><button id="t1">Đăng nhập</button><button class="g" id="t2">Đăng ký</button></div><div id="af" style="margin-top:12px"></div></div>`;
+async function authView(){
+  const{data:{session}}=await sb.auth.getSession();
+  if(session){
+    const u=session.user,m=u.user_metadata||{};
+    app.innerHTML=`<h2>⚙️ Cài đặt</h2><div class="box" style="max-width:420px"><h3>Tài khoản</h3>
+    <p>${esc(m.full_name)||'(chưa có tên)'}<br><span class="sm">${esc(u.email)}${m.phone?' · '+esc(m.phone):''}</span></p>
+    <button onclick="go('orders')">Đơn của tôi</button> <button class="g" onclick="logout()">Đăng xuất</button></div>`;
+    return;
+  }
   const form=reg=>{
-    $('#t1').className=reg?'g':'';$('#t2').className=reg?'':'g';
-    $('#af').innerHTML=(reg?`<input id="rn" placeholder="Họ tên"><input id="rp" placeholder="Số điện thoại">`:'')+`<input id="ae" type="email" placeholder="Email"><input id="ap" type="password" placeholder="Mật khẩu (tối thiểu 6 ký tự)"><button id="ab">${reg?'Tạo tài khoản':'Đăng nhập'}</button>`;
+    app.innerHTML=`<h2>⚙️ Cài đặt</h2><div class="box" style="max-width:380px"><h3>${reg?'Đăng ký tài khoản':'Đăng nhập'}</h3>
+    ${reg?'<input id="rn" placeholder="Họ tên"><input id="rp" placeholder="Số điện thoại">':''}
+    <input id="ae" type="email" placeholder="Email"><input id="ap" type="password" placeholder="Mật khẩu (tối thiểu 6 ký tự)">
+    <button id="ab">${reg?'Tạo tài khoản':'Đăng nhập'}</button>
+    <p class="sm">${reg?'Đã có tài khoản?':'Chưa có tài khoản?'} <span class="lnk" style="margin:0" id="sw">${reg?'Đăng nhập':'Đăng ký'}</span></p></div>`;
+    $('#sw').onclick=()=>form(!reg);
     $('#ab').onclick=async()=>{
       const email=$('#ae').value.trim(),password=$('#ap').value;
       if(reg){
         const{data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:$('#rn').value,phone:$('#rp').value}}});
         if(error)return toast(error.message);
-        if(!data.session)return toast('Kiểm tra email để xác nhận tài khoản, rồi đăng nhập');
+        if(!data.session){toast('Kiểm tra email để xác nhận tài khoản, rồi đăng nhập');return form(false)}
       }else{
         const{error}=await sb.auth.signInWithPassword({email,password});
         if(error)return toast(error.message);
       }
-      toast('Thành công');go('orders');route();
+      toast('Thành công');authView();
     };
   };
-  $('#t1').onclick=()=>form(false);$('#t2').onclick=()=>form(true);form(false);
+  form(false);
 }
 async function myOrders(){
   const{data:{session}}=await sb.auth.getSession();
-  if(!session)return authView();
+  if(!session)return go('settings');
   app.innerHTML='<p class="sm">Đang tải...</p>';
   const{data,error}=await sb.from('orders').select('*,order_items(*)').eq('user_id',session.user.id).order('id',{ascending:false});
   if(error)return app.innerHTML=esc(error.message);
-  app.innerHTML=`<h2>Đơn của tôi</h2><p class="sm">${esc(session.user.email)}</p>`+(data.length?data.map(o=>`<div class="box"><div class="row"><b>Đơn #${o.id}</b><span>${STAT[o.status]||o.status}</span></div>
+  app.innerHTML=`<span class="lnk" style="margin:0" onclick="go('settings')">← Cài đặt</span><h2>Đơn của tôi</h2><p class="sm">${esc(session.user.email)}</p>`+(data.length?data.map(o=>`<div class="box"><div class="row"><b>Đơn #${o.id}</b><span>${STAT[o.status]||o.status}</span></div>
   <div class="sm">${new Date(o.created_at).toLocaleString('vi-VN')} · ${o.payment_method==='bank'?'Chuyển khoản':'Tiền mặt (COD)'}<br>${esc(o.customer_address)}</div>
   <ul>${(o.order_items||[]).map(i=>`<li>${esc(i.product_name)} (${esc(i.size)||'-'}/${esc(i.color)||'-'}) x${i.quantity}</li>`).join('')}</ul>
   <b>Tổng: <span class="pr">${money(o.total_amount)}</span></b></div>`).join(''):'<p class="sm">Bạn chưa có đơn hàng nào.</p>');
