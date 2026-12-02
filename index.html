@@ -65,10 +65,24 @@ button.g{background:transparent;box-shadow:none}button.r{background:#c0392b}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);border-color:transparent}
 #toast{animation:up .3s both}
 @media(prefers-reduced-motion:reduce){*,body::before,body::after{animation:none!important;transition:none!important}}
+
+header{gap:12px;flex-wrap:wrap}
+.hl{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.hl nav{display:flex;flex-wrap:wrap}.hl nav .lnk{font-size:14px;margin-left:12px}
+#hq{flex:1;min-width:180px;max-width:440px;margin:0;border-radius:22px;padding:10px 16px}
+@media(max-width:760px){#hq{order:3;max-width:none;flex-basis:100%}}
+.heart{position:absolute;top:8px;right:8px;width:32px;height:32px;display:grid;place-items:center;font-size:20px;line-height:1;color:var(--ac);background:var(--glass);border-radius:50%;z-index:2;cursor:pointer;transition:transform .2s}.heart:hover{transform:scale(1.2)}
+#advb{position:fixed;bottom:20px;right:20px;z-index:8;border-radius:30px;padding:12px 18px}
+#adv{display:none;position:fixed;bottom:20px;right:20px;width:330px;max-width:92vw;height:440px;max-height:80vh;flex-direction:column;background:var(--card);border:1px solid var(--bd);border-radius:16px;box-shadow:var(--sh);z-index:9;overflow:hidden}
+.advh{display:flex;justify-content:space-between;padding:12px 14px;background:var(--ac);color:#f6ead7}
+#advm{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.msg{background:var(--bg);padding:8px 12px;border-radius:12px;max-width:88%;font-size:14px;animation:up .3s both}.msg.me{align-self:flex-end;background:var(--ac);color:#f6ead7}
+#advo{display:flex;flex-wrap:wrap;gap:6px;padding:10px;border-top:1px solid var(--bd)}#advo button{padding:7px 11px;font-size:13px}
 </style>
 </head>
 <body>
-<header><b onclick="go('')">👟 Thuận Phát Shop</b><div><span class="lnk" onclick="go('cart')">🛒 Giỏ (<span id="cc">0</span>)</span><span id="acc"></span><span class="lnk" onclick="go('admin')">Admin</span></div></header>
+<header><div class="hl"><b onclick="go('')">👟 Thuận Phát Shop</b><nav><span class="lnk" onclick="go('stores')">📍 Cửa hàng</span><span class="lnk" onclick="go('fav')">♥ Yêu thích</span><span class="lnk" onclick="go('settings')">👤 Tài khoản</span></nav></div><input id="hq" placeholder="🔍 Tìm sản phẩm..." autocomplete="off"><span class="lnk" onclick="go('cart')">🛒 Giỏ (<span id="cc">0</span>)</span></header>
+<button id="advb" onclick="openAdv()">💬 Tư vấn</button>
+<div id="adv"><div class="advh"><b>💬 Tư vấn mua hàng</b><span onclick="closeAdv()" style="cursor:pointer">✕</span></div><div id="advm"></div><div id="advo"></div></div>
 <main id="app"></main>
 <div id="toast"></div>
 <script>
@@ -76,6 +90,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);border-color
 const SUPABASE_URL='https://jtruoqwpidwkgyeeblho.supabase.co';
 const SUPABASE_KEY='sb_publishable_Xg7Msqw3pi5v8UnfU8vRQw_Vve3ssEf';
 const BANK={id:'TCB',name:'Techcombank',acc:'1011200645',owner:'PHAM PHUC DUC ANH'}; // <-- sửa thông tin chuyển khoản (id = mã ngân hàng VietQR: VCB, MB, TCB, ACB, BIDV, VPB, TPB...)
+const HOTLINE='0900000000'; // <-- sửa số hotline tư vấn
+const STORES=[{name:'Thuận Phát Shop',addr:'Điền địa chỉ cửa hàng của bạn',phone:HOTLINE,hours:'8:00 - 21:30 (Thứ 2 - Chủ nhật)'}]; // <-- thêm/sửa các cửa hàng
 const qr=(amt,info)=>`<img src="https://img.vietqr.io/image/${BANK.id}-${BANK.acc}-compact2.png?amount=${amt}&addInfo=${encodeURIComponent(info)}&accountName=${encodeURIComponent(BANK.owner)}" alt="QR chuyển khoản" style="width:240px;max-width:100%;border-radius:10px;display:block;margin:8px 0">`;
 // =======================
 const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -83,8 +99,8 @@ const $=s=>document.querySelector(s),app=$('#app');
 const money=n=>(n||0).toLocaleString('vi-VN')+'đ';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2500)};
-let products=[],cart=JSON.parse(localStorage.getItem('cart')||'[]');
-const saveCart=()=>{localStorage.setItem('cart',JSON.stringify(cart));$('#cc').textContent=cart.reduce((a,b)=>a+b.quantity,0)};
+let products=[],cart=[];try{cart=JSON.parse(localStorage.getItem('cart')||'[]')}catch(e){}
+const saveCart=()=>{try{localStorage.setItem('cart',JSON.stringify(cart))}catch(e){}$('#cc').textContent=cart.reduce((a,b)=>a+b.quantity,0)};
 const go=h=>{location.hash=h};
 async function loadProducts(){const{data}=await sb.from('products').select('*').order('id',{ascending:false});products=data||[]}
 const arr=v=>Array.isArray(v)?v:[];
@@ -92,20 +108,59 @@ const arr=v=>Array.isArray(v)?v:[];
 async function route(){
   saveCart();refreshAcc();const h=location.hash.slice(1);
   if(h==='account'||h==='settings')return authView();
+  if(h==='stores')return storesView();
+  if(h==='fav')return favView();
   if(h==='orders')return myOrders();
   if(h.startsWith('p')&&h.length>1&&!isNaN(h.slice(1)))return detail(+h.slice(1));
   if(h==='cart')return cartView();
   if(h==='admin')return admin();
   home();
 }
+let Q='';
+let fav=[];try{fav=JSON.parse(localStorage.getItem('fav')||'[]')}catch(e){}
+const saveFav=()=>{try{localStorage.setItem('fav',JSON.stringify(fav))}catch(e){}};
+function toggleFav(id,el){fav=fav.includes(id)?fav.filter(x=>x!==id):[...fav,id];saveFav();if(location.hash==='#fav')return favView();if(el)el.textContent=fav.includes(id)?'♥':'♡'}
+const cardHtml=p=>`<div class="card" onclick="go('p${p.id}')" style="cursor:pointer">${p.tag?`<div class="tag">${esc(p.tag)}</div>`:''}<span class="heart" onclick="event.stopPropagation();toggleFav(${p.id},this)">${fav.includes(p.id)?'♥':'♡'}</span>
+<img src="${esc(p.image)}" alt="" loading="lazy"><div class="b"><div>${esc(p.name)}</div><span class="pr">${money(p.price)}</span>${p.old_price?`<span class="old">${money(p.old_price)}</span>`:''}</div></div>`;
 async function home(){
   app.innerHTML='<p class="sm">Đang tải...</p>';await loadProducts();
-  app.innerHTML=`<div class="hero"><h1>Bước đi tự tin cùng Thuận Phát Shop 👟</h1><p>Giày đẹp, giá tốt, giao hàng tận nơi. Thanh toán tiền mặt hoặc chuyển khoản.</p><button onclick="document.getElementById('q').scrollIntoView({behavior:'smooth',block:'center'})">Mua sắm ngay</button><div class="shoe">👟</div></div><h2>Sản phẩm</h2><input id="q" placeholder="Tìm giày..."><div class="grid" id="g"></div>`;
-  const draw=()=>{const q=$('#q').value.toLowerCase();$('#g').innerHTML=products.filter(p=>p.name.toLowerCase().includes(q)).map(p=>`
-  <div class="card" onclick="go('p${p.id}')" style="cursor:pointer">${p.tag?`<div class="tag">${esc(p.tag)}</div>`:''}
-  <img src="${esc(p.image)}" alt="" loading="lazy"><div class="b"><div>${esc(p.name)}</div>
-  <span class="pr">${money(p.price)}</span>${p.old_price?`<span class="old">${money(p.old_price)}</span>`:''}</div></div>`).join('')||'<p class="sm">Chưa có sản phẩm.</p>'};
-  $('#q').oninput=draw;draw();
+  app.innerHTML=`<div class="hero"><h1>Bước đi tự tin cùng Thuận Phát Shop 👟</h1><p>Giày đẹp, giá tốt, giao hàng tận nơi. Thanh toán tiền mặt hoặc chuyển khoản.</p><button onclick="document.getElementById('g').scrollIntoView({behavior:'smooth',block:'start'})">Mua sắm ngay</button><div class="shoe">👟</div></div>
+  <div class="row"><h2>Sản phẩm</h2><button class="g" onclick="openAdv()">💬 Tư vấn chọn giày</button></div><div class="grid" id="g"></div>`;
+  window.drawHome=()=>{const g=$('#g');if(!g)return;const q=Q.toLowerCase().trim();
+    const l=products.filter(p=>p.name.toLowerCase().includes(q)||(p.description||'').toLowerCase().includes(q));
+    g.innerHTML=l.map(cardHtml).join('')||'<p class="sm">Không tìm thấy sản phẩm phù hợp.</p>'};
+  drawHome();
+}
+async function favView(){
+  if(!products.length)await loadProducts();
+  const l=products.filter(p=>fav.includes(p.id));
+  app.innerHTML=`<h2>♥ Sản phẩm yêu thích</h2>`+(l.length?`<div class="grid">${l.map(cardHtml).join('')}</div>`:'<p class="sm">Bạn chưa có sản phẩm yêu thích. Bấm ♡ trên sản phẩm để lưu lại.</p>');
+}
+function storesView(){
+  app.innerHTML=`<h2>📍 Hệ thống cửa hàng</h2>`+STORES.map(s=>`<div class="box"><b>${esc(s.name)}</b><div class="sm">${esc(s.addr)}<br>📞 ${esc(s.phone)} · 🕒 ${esc(s.hours)}</div><br>
+  <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.addr)}" target="_blank" rel="noopener" style="margin:0">Xem bản đồ</a> · <a href="tel:${esc(s.phone)}" style="margin:0">Gọi ngay</a></div>`).join('');
+}
+// ===== Tư vấn mua hàng =====
+const PURP={'Đi học / đi làm':['đi học','đi làm','công sở','thường ngày','basic'],'Thể thao / chạy bộ':['thể thao','chạy','running','gym','sport'],'Dạo phố / thời trang':['dạo phố','thời trang','sneaker','street','trend'],'Mua làm quà tặng':[]};
+const BUD={'Dưới 500k':[0,5e5],'500k - 1 triệu':[5e5,1e6],'1 - 2 triệu':[1e6,2e6],'Trên 2 triệu':[2e6,1e12]};
+async function openAdv(){if(!products.length)await loadProducts();$('#adv').style.display='flex';$('#advb').style.display='none';advStep(0,{})}
+function closeAdv(){$('#adv').style.display='none';$('#advb').style.display='block'}
+function advMsg(t,me){const m=$('#advm');m.insertAdjacentHTML('beforeend',`<div class="msg${me?' me':''}">${t}</div>`);m.scrollTop=m.scrollHeight}
+function advOpts(list,fn){const o=$('#advo');o.innerHTML=list.map((x,i)=>`<button class="g" data-i="${i}">${esc(x)}</button>`).join('');o.querySelectorAll('button').forEach(b=>b.onclick=()=>fn(list[b.dataset.i]))}
+function advStep(n,st){
+  if(n===0){$('#advm').innerHTML='';advMsg('Chào bạn 👋 Mình giúp bạn chọn giày nhé! Bạn mua giày để làm gì?');advOpts(Object.keys(PURP),v=>{advMsg(esc(v),1);st.p=v;advStep(1,st)})}
+  else if(n===1){advMsg('Ngân sách của bạn khoảng bao nhiêu?');advOpts(Object.keys(BUD),v=>{advMsg(esc(v),1);st.b=v;advStep(2,st)})}
+  else if(n===2){const sz=[...new Set(products.flatMap(p=>arr(p.sizes)))].sort((a,b)=>a-b).map(String);advMsg('Bạn mang size bao nhiêu?');advOpts(sz.concat('Chưa biết size'),v=>{advMsg(esc(v),1);st.s=v;advStep(3,st)})}
+  else{
+    const[lo,hi]=BUD[st.b],kw=PURP[st.p];
+    let l=products.filter(p=>p.price>=lo&&p.price<hi&&(st.s==='Chưa biết size'||arr(p.sizes).map(String).includes(st.s)));
+    const sc=p=>kw.reduce((a,k)=>a+((p.name+' '+(p.description||'')+' '+(p.tag||'')).toLowerCase().includes(k)?1:0),0);
+    l.sort((a,b)=>sc(b)-sc(a)||a.price-b.price);l=l.slice(0,3);
+    if(l.length){advMsg('Mình gợi ý cho bạn:');advMsg(l.map(p=>`<a style="margin:0;display:block" onclick="closeAdv();go('p${p.id}')">👟 ${esc(p.name)} — ${money(p.price)}</a>`).join(''))}
+    else advMsg('Chưa có mẫu khớp với size và ngân sách này. Bạn thử đổi ngân sách hoặc liên hệ nhân viên nhé.');
+    advMsg(`Cần tư vấn trực tiếp? Gọi <a style="margin:0" href="tel:${esc(HOTLINE)}">${esc(HOTLINE)}</a>`);
+    advOpts(['Tư vấn lại'],()=>advStep(0,{}));
+  }
 }
 let sel={};
 async function detail(id){
@@ -160,20 +215,19 @@ function cartView(){
   };
 }
 // ============ KHÁCH HÀNG: TÀI KHOẢN ============
-function refreshAcc(){
-  $('#acc').innerHTML=`<span class="lnk" onclick="go('settings')">⚙️ Cài đặt</span>`;
-}
+function refreshAcc(){}
 async function authView(){
   const{data:{session}}=await sb.auth.getSession();
   if(session){
+    const{data:isA}=await sb.rpc('is_admin');if(isA){go('admin');return}
     const u=session.user,m=u.user_metadata||{};
-    app.innerHTML=`<h2>⚙️ Cài đặt</h2><div class="box" style="max-width:420px"><h3>Tài khoản</h3>
+    app.innerHTML=`<h2>👤 Tài khoản</h2><div class="box" style="max-width:420px"><h3>Tài khoản</h3>
     <p>${esc(m.full_name)||'(chưa có tên)'}<br><span class="sm">${esc(u.email)}${m.phone?' · '+esc(m.phone):''}</span></p>
     <button onclick="go('orders')">Đơn của tôi</button> <button class="g" onclick="logout()">Đăng xuất</button></div>`;
     return;
   }
   const form=reg=>{
-    app.innerHTML=`<h2>⚙️ Cài đặt</h2><div class="box" style="max-width:380px"><h3>${reg?'Đăng ký tài khoản':'Đăng nhập'}</h3>
+    app.innerHTML=`<h2>👤 Tài khoản</h2><div class="box" style="max-width:380px"><h3>${reg?'Đăng ký tài khoản':'Đăng nhập'}</h3>
     ${reg?'<input id="rn" placeholder="Họ tên"><input id="rp" placeholder="Số điện thoại">':''}
     <input id="ae" type="email" placeholder="Email"><input id="ap" type="password" placeholder="Mật khẩu (tối thiểu 6 ký tự)">
     <button id="ab">${reg?'Tạo tài khoản':'Đăng nhập'}</button>
@@ -200,7 +254,7 @@ async function myOrders(){
   app.innerHTML='<p class="sm">Đang tải...</p>';
   const{data,error}=await sb.from('orders').select('*,order_items(*)').eq('user_id',session.user.id).order('id',{ascending:false});
   if(error)return app.innerHTML=esc(error.message);
-  app.innerHTML=`<span class="lnk" style="margin:0" onclick="go('settings')">← Cài đặt</span><h2>Đơn của tôi</h2><p class="sm">${esc(session.user.email)}</p>`+(data.length?data.map(o=>`<div class="box"><div class="row"><b>Đơn #${o.id}</b><span>${STAT[o.status]||o.status}</span></div>
+  app.innerHTML=`<span class="lnk" style="margin:0" onclick="go('settings')">← Tài khoản</span><h2>Đơn của tôi</h2><p class="sm">${esc(session.user.email)}</p>`+(data.length?data.map(o=>`<div class="box"><div class="row"><b>Đơn #${o.id}</b><span>${STAT[o.status]||o.status}</span></div>
   <div class="sm">${new Date(o.created_at).toLocaleString('vi-VN')} · ${o.payment_method==='bank'?'Chuyển khoản':'Tiền mặt (COD)'}<br>${esc(o.customer_address)}</div>
   <ul>${(o.order_items||[]).map(i=>`<li>${esc(i.product_name)} (${esc(i.size)||'-'}/${esc(i.color)||'-'}) x${i.quantity}</li>`).join('')}</ul>
   <b>Tổng: <span class="pr">${money(o.total_amount)}</span></b></div>`).join(''):'<p class="sm">Bạn chưa có đơn hàng nào.</p>');
@@ -213,7 +267,7 @@ async function admin(){
   const{data:adm}=await sb.from('admins').select('user_id').eq('user_id',session.user.id).maybeSingle();
   const{data:isAdm}=await sb.rpc('is_admin');
   if(!isAdm&&!adm){app.innerHTML='<div class="box">Tài khoản này không có quyền admin. <button onclick="logout()">Đăng xuất</button></div>';return}
-  app.innerHTML=`<div class="row"><h2>Quản trị</h2><button class="g" onclick="logout()">Đăng xuất</button></div>
+  app.innerHTML=`<div class="row"><h2>Quản trị</h2><div><button class="g" onclick="go('')">Về cửa hàng</button> <button class="g" onclick="logout()">Đăng xuất</button></div></div>
   <div class="tabs" style="margin-bottom:12px"><button onclick="aOrders()">Đơn hàng</button><button onclick="aProducts()">Sản phẩm</button></div><div id="ad"></div>`;
   aOrders();
 }
@@ -253,6 +307,7 @@ async function aProducts(p){
   };
 }
 async function delP(id){if(!confirm('Xóa sản phẩm này?'))return;const{error}=await sb.from('products').delete().eq('id',id);error?toast(error.message):aProducts()}
+$('#hq').oninput=e=>{Q=e.target.value;if(location.hash.slice(1)===''){window.drawHome&&drawHome()}else go('')};
 addEventListener('hashchange',route);route();
 </script>
 </body>
